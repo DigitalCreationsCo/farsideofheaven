@@ -401,6 +401,15 @@ describe('absolute player elevation', () => {
     for (const p of [player, restored, fresh]) p.dispose();
   });
 
+  it('restores a saved position below a water surface', () => {
+    const player = playerAt(-3);
+    player.updateElevation(0, 0, 0, 0);
+    expect(player.state.elevation).toBe(-3);
+    expect(player.state.submerged).toBe(true);
+    expect(player.state.lift).toBe(-3);
+    player.dispose();
+  });
+
   it('increases sprint bob cadence by only 30% while maintaining 4x movement speed', () => {
     const dt = 0.1;
     const sample = sprinting => {

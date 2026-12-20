@@ -10,16 +10,19 @@ export const VISITED_STATE_VERSION = 1;
  */
 export function createVisitedStore(storage, key) {
   const visited = new Map(); // id -> { i, j }
-  try {
-    const saved = JSON.parse(storage?.getItem(key));
-    if (saved?.version === VISITED_STATE_VERSION && Array.isArray(saved.worlds)) {
-      for (const entry of saved.worlds) {
-        if (typeof entry?.id === 'string' && Number.isInteger(entry.i) && Number.isInteger(entry.j)) {
-          visited.set(entry.id, { i: entry.i, j: entry.j });
+  function mergeSavedVisits() {
+    try {
+      const saved = JSON.parse(storage?.getItem(key));
+      if (saved?.version === VISITED_STATE_VERSION && Array.isArray(saved.worlds)) {
+        for (const entry of saved.worlds) {
+          if (typeof entry?.id === 'string' && Number.isInteger(entry.i) && Number.isInteger(entry.j)) {
+            visited.set(entry.id, { i: entry.i, j: entry.j });
+          }
         }
       }
-    }
-  } catch { /* malformed or unavailable storage */ }
+    } catch { /* malformed or unavailable storage */ }
+  }
+  mergeSavedVisits();
 
   const save = () => {
     try {
@@ -37,6 +40,8 @@ export function createVisitedStore(storage, key) {
       if (typeof id !== 'string' || !id || !Number.isInteger(i) || !Number.isInteger(j)) return false;
       const previous = visited.get(id);
       if (previous && previous.i === i && previous.j === j) return false;
+      // A second tab may have discovered more worlds since this store was opened.
+      mergeSavedVisits();
       visited.set(id, { i, j });
       save();
       return true;

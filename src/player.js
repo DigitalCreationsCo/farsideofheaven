@@ -30,6 +30,8 @@ export function readPlayerState(storage, key) {
       || !finite(saved.heading) || !finite(saved.pitch) || !finite(saved.lift)) return null;
     return {
       ...(finite(saved.localHeight) ? { localHeight: saved.localHeight } : {}),
+      ...(typeof saved.worldId === 'string' ? { worldId: saved.worldId } : {}),
+      ...(saved.atlasStart === null || typeof saved.atlasStart === 'string' ? { atlasStart: saved.atlasStart } : {}),
       position: { ...saved.position }, heading: saved.heading, pitch: saved.pitch, lift: saved.lift,
     };
   } catch { return null; }
@@ -45,6 +47,7 @@ export function writePlayerState(storage, key, state) {
       heading: state.heading,
       pitch: state.pitch,
       lift: state.lift, localHeight: state.localHeight,
+      worldId: state.worldId, atlasStart: state.atlasStart,
     }));
   } catch { /* Storage can be disabled or full. */ }
 }
@@ -176,7 +179,7 @@ export function createPlayer(canvas, plotAt, start = {}, placement) {
     if (!finite(state.elevation)) {
       // Only spawning/teleporting uses the local reference. A walk across a seam keeps
       // the absolute altitude, even when the destination's opening shot is higher.
-      state.elevation = hasFloor ? floor + Math.max(0, state.lift) : freeFlightDatum + state.lift;
+      state.elevation = hasFloor ? floor + (floorIsWater ? state.lift : Math.max(0, state.lift)) : freeFlightDatum + state.lift;
       state.flying = !hasFloor || state.lift > 0;
       state.grounded = hasFloor && !state.flying;
     }

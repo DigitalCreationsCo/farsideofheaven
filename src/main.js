@@ -2,15 +2,15 @@ import { createGameplay, footprintTop } from './gameplay.js';
 // One renderer, one camera pose, one animation loop for every world.
 import * as THREE from '../vendor/three/three.module.js';
 import { APP_NAME } from './app-name.js';
-import { createAtlas, createCellPlacement, FLOOR_HEIGHT_METERS } from './atlas.js';
+import { createCellPlacement, FLOOR_HEIGHT_METERS } from './atlas.js';
 import { createWorldHost, fetchBoundaryMetadata, fetchManifests } from './worlds.js';
 import { createCompositor } from './compositor.js';
 import { createAssetPrefetchPlan, createStreamingPlan } from './streaming.js';
-import { createPlayer, readPlayerState, writePlayerState } from './player.js';
+import { createPlayer } from './player.js';
 import { createHud, createMinimap, createTravelOverlay } from './hud.js';
 import packageJson from '../package.json';
 import { metersFromNormalised, seamIsOpen, usesFullEdge } from './boundaries.js';
-import { createVisitedStore } from './visited.js';
+import { createExploration } from './exploration.js';
 import { createTravel } from './travel.js';
 import { mapPreference } from './minimap.js';
 import { createSnapshotCache, impostorView } from './snapshot.js';
@@ -45,11 +45,9 @@ async function start() {
   const manifestsRegistered = (await fetchManifests(urlWorlds)).filter(manifest => !idsOnly || idsOnly.includes(manifest.id));
   const manifests = await fetchBoundaryMetadata(urlWorlds, manifestsRegistered);
   if (!manifests.length) throw new Error('No valid worlds with boundaries are registered in worlds/registry.json');
-  const atlas = createAtlas(manifests, {
-    matching: query.get('matching') === 'random' ? 'random' : 'similar',
-    seed: Number(query.get('seed')) || 0,
-    start: manifests.some(manifest => manifest.id === query.get('start')) ? query.get('start') : null,
-  });
+  const playerStorage = (() => { try { return window.localStorage; } catch { return null; } })();
+  const exploration = createExploration({ storage: playerStorage, manifests, idsOnly, query });
+  const { atlas, visited, savedPlayer } = exploration;
   if (query.get('start') && !manifests.some(manifest => manifest.id === query.get('start'))) {
     log('warn', `?start=${query.get('start')} is not a registered world; starting at the default cell`);
   }
@@ -60,15 +58,6 @@ async function start() {
   const plan = createStreamingPlan(atlas, { placement });
   const assetPrefetchPlan = createAssetPrefetchPlan(atlas, { placement });
   const portalTransition = createPortalTransition(plotAt, placement, { respectOpenings: true });
-  const playerStorage = (() => { try { return window.localStorage; } catch { return null; } })();
-  // Keep the original storage namespace so the rename does not reset saved positions.
-  const playerStateKey = `colonies:player:v1:${manifests.map(manifest => manifest.id).sort().join(',')}`
-    + `:${atlas.matching}:${query.get('seed') ?? ''}:${query.get('start') ?? ''}`;
-  const visitedKey = `colonies:visited:v1:${manifests.map(manifest => manifest.id).sort().join(',')}`
-    + `:${atlas.matching}:${query.get('seed') ?? ''}:${query.get('start') ?? ''}`;
-  const visited = createVisitedStore(playerStorage, visitedKey);
-  const hasExplicitStart = ['start', 'i', 'j', 'u', 'v', 'heading', 'pitch', 'lift'].some(name => query.has(name));
-  const savedPlayer = hasExplicitStart ? null : readPlayerState(playerStorage, playerStateKey);
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   // The host performs many renderer.render() calls per composited frame. Automatic reset would
@@ -352,7 +341,7 @@ async function start() {
       ? currentFrame.datum + elevation * currentFrame.unitsPerMeter : undefined;
     const eyeElevation = elevation + player.state.eyeBob + player.state.swimEyeOffset;
     if (floor !== undefined && now - lastSavedAt >= (CONFIG.position.playerSaveIntervalMs ?? PLAYER_SAVE_INTERVAL_MS)) {
-      writePlayerState(playerStorage, playerStateKey, player.state);
+      exploration.save(player.state);
       lastSavedAt = now;
     }
 
@@ -521,8 +510,11 @@ async function start() {
       minimap.render(buildMinimapState(position, heading));
     }
   }
+  const saveProgress = () => exploration.save(player.state);
+  saveProgress();
+  addEventListener('pagehide', saveProgress);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(); });
   renderer.setAnimationLoop(frame);
-  addEventListener('pagehide', () => writePlayerState(playerStorage, playerStateKey, player.state));
 
   // For previews, tests and debugging from the console.
   window.farSideOfHeaven = {

@@ -14,6 +14,9 @@ O for credits, P for performance, L to switch theme, and M for the map.
 In the development server, open `?debug=1` and hold B to move and fly five times faster;
 it also works with Shift. This control is unavailable in production builds.
 
+New players begin in Strada, Sublevel Studio or Seijaku. The browser saves the atlas, visited
+worlds and player position and view, so exploration resumes after a refresh or reopening the site.
+
 Credits: while a world is on screen its title and builder sit in the upper right under the Credits
 button, and the button (or `O`) opens the Credits panel listing every registered world with its
 source and license.

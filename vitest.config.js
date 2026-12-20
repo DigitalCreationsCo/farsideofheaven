@@ -19,7 +19,7 @@ export default defineConfig({
         'worlds/lanternfall/formations.js', 'src/index-instances.js', 'src/instance-clusters.js', 'src/local-lights.js', 'worlds/seijaku/shadow-batches.js', 'worlds/seijaku/architecture.js',
         'src/assets.js', 'src/resources.js', 'src/warmup.js', 'src/ground.js',
         'src/worlds.js', 'src/shared-renderer.js', 'src/host-context.js', 'src/performance.js',
-        'src/metrics.js', 'src/performance-hud.js', 'src/hud.js', 'src/player.js', 'scripts/check-worlds.mjs',
+        'src/metrics.js', 'src/performance-hud.js', 'src/hud.js', 'src/player.js', 'src/exploration.js', 'src/visited.js', 'scripts/check-worlds.mjs',
       ],
       reporter: ['text'],
     },

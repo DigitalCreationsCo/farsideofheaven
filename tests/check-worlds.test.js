@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { checkWorlds } from '../scripts/check-worlds.mjs';
+import viteConfig from '../vite.config.js';
+import registry from '../worlds/registry.json';
 
 const manifest = { name: 'A', authors: [{ name: 'me' }], biome: 'forest', halfSize: 10 };
 
@@ -22,6 +24,15 @@ async function fixture(registry, worlds) {
 
 describe('checkWorlds', () => {
   it('passes the worlds in this repository', async () => expect(await checkWorlds()).toEqual([]));
+  it('publishes stable production URLs for host modules imported by copied adapters', async () => {
+    const inputs = viteConfig.build.rollupOptions.input;
+    for (const id of registry) {
+      const source = await readFile(new URL(`../worlds/${id}/world.js`, import.meta.url), 'utf8');
+      for (const [, module] of source.matchAll(/['"]\.\.\/\.\.\/src\/([\w-]+)\.js['"]/g)) {
+        expect(inputs, `${id} needs src/${module}.js in the production build`).toHaveProperty(`src/${module}`);
+      }
+    }
+  });
   it('passes a valid world', async () => {
     const root = await fixture(['a'], { a: { 'world.json': JSON.stringify(manifest),
       'world.js': 'export const boundary = { shape: { type: "circle", center: [0, 0], radius: 10 } }; export async function create() {}' } });
